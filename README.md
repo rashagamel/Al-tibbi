@@ -67,3 +67,5 @@ docker compose up --build
 - `GET /model-info`
 - `POST /predict {"question": "..."}`
 - `POST /similar {"question": "...", "k": 3}`
+
+
