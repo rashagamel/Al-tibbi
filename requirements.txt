@@ -1,24 +1,5 @@
-# --- Scraping (Phase 1-2) ---
-requests==2.32.3
-beautifulsoup4==4.12.3
-lxml==5.3.0
-
-# --- Preprocessing / classical ML (real, runnable now) ---
-scikit-learn==1.5.2
-joblib==1.4.2
-numpy==1.26.4
-
-# --- API + demo frontend serving (real, runnable now) ---
 fastapi==0.115.0
-uvicorn[standard]==0.30.6
 pydantic==2.9.2
-
-# --- Transformer fine-tuning (needs your own environment w/ HF access) ---
-transformers==4.44.2
-torch==2.4.1
-datasets==2.21.0
-pyyaml==6.0.2
-
-# --- Real semantic retrieval (needs your own environment w/ HF access) ---
-sentence-transformers==3.1.1
-faiss-cpu==1.8.0.post1
+scikit-learn==1.8.0
+joblib==1.4.2
+numpy
