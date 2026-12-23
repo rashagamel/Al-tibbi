@@ -6,11 +6,12 @@ for generating comprehensive, doctor-like answers in Arabic and English.
 Falls back to knowledge-base-only answers if no API key is configured.
 """
 from __future__ import annotations
-import os, json, re
-from pathlib import Path
+import json
+import os
+import urllib.request
 
-# Will be lazy-imported to avoid startup crash if not installed
-_genai = None
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.6-flash")
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent"
 
 SYSTEM_PROMPT = """You are "طبيبك الذكي" (Your Smart Doctor), a professional medical AI assistant.
 You provide helpful, accurate medical information in the SAME language the patient uses.
@@ -28,26 +29,25 @@ IMPORTANT RULES:
 - Always end with a disclaimer that this is informational, not a replacement for a real doctor
 - If context from the knowledge base is provided, use it but expand on it
 - Support both Arabic and English fluently
-- Use bullet points and clear formatting
+- Use short bullet points starting with "•". Write plain text, no Markdown symbols
 - If the question is NOT medical, politely redirect to medical topics
 """
 
 
-def _init_genai(api_key: str | None = None):
-    """Lazy-init Google Generative AI."""
-    global _genai
-    if _genai is not None:
-        return True
-    try:
-        import google.generativeai as genai
-        key = api_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
-        if not key:
-            return False
-        genai.configure(api_key=key)
-        _genai = genai
-        return True
-    except ImportError:
-        return False
+def _ask_gemini(prompt: str, key: str) -> str:
+    """Call Gemini over REST. The key is used for this request only, never stored."""
+    request = urllib.request.Request(
+        GEMINI_URL.format(GEMINI_MODEL),
+        data=json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode("utf-8"),
+        headers={"Content-Type": "application/json", "x-goog-api-key": key},
+    )
+    with urllib.request.urlopen(request, timeout=45) as response:
+        data = json.load(response)
+    parts = data["candidates"][0]["content"]["parts"]
+    text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
+    if not text.strip():
+        raise ValueError("Gemini returned an empty answer")
+    return text
 
 
 def _detect_language(text: str) -> str:
@@ -83,9 +83,9 @@ def generate_answer(
     context_str = "\n---\n".join(context_parts) if context_parts else "No relevant context found."
 
     # Try Gemini
-    if _init_genai(api_key):
+    key = (api_key or os.environ.get("GEMINI_API_KEY") or "").strip()
+    if key:
         try:
-            model = _genai.GenerativeModel("gemini-2.0-flash")
             prompt = f"""{SYSTEM_PROMPT}
 
 --- Knowledge Base Context ---
@@ -95,16 +95,10 @@ def generate_answer(
 Patient Question: {question}
 
 Provide a comprehensive, helpful medical answer:"""
-            
-            response = model.generate_content(prompt)
-            return {
-                "answer": response.text,
-                "source": "gemini-rag",
-                "language": lang,
-            }
+            return {"answer": _ask_gemini(prompt, key), "source": "gemini-rag", "language": lang}
         except Exception as e:
-            # Fall through to fallback
-            pass
+            # Visible in the Vercel logs; the key is not part of the message
+            print(f"Gemini request failed: {type(e).__name__}: {e}")
 
     # Fallback: use retrieved context directly
     return _fallback_answer(question, retrieved_context, lang)
