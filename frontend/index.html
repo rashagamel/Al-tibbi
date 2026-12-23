@@ -228,8 +228,9 @@ function addBotMessage(data){
       <div>${escHtml(data.answer)}</div>
       ${catTag}
       ${similarHtml}
-      <button class="speak-btn" onclick="speakText(this,'${escAttr(data.answer)}')" title="استمع للإجابة">🔊</button>
+      <button class="speak-btn" title="استمع للإجابة">🔊</button>
     </div>`;
+  div.querySelector('.speak-btn').onclick=function(){speakText(this,data.answer);};
   chatArea.appendChild(div);
   scrollBottom();
 }
@@ -293,7 +294,6 @@ function toggleMic(){
 // ── Helpers ──
 function scrollBottom(){chatArea.scrollTop=chatArea.scrollHeight;}
 function escHtml(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML;}
-function escAttr(s){return s.replace(/'/g,"\\'").replace(/\n/g,' ');}
 </script>
 </body>
 </html>
