@@ -196,6 +196,28 @@ def similar(req: SimilarRequest):
     }
 
 
+# Temporary check page: shows why Gemini fails. Delete once answers work.
+@app.get("/gemini-check")
+def gemini_check():
+    import os
+    import urllib.error
+    from src.rag_engine import GEMINI_MODEL, _ask_gemini
+
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    result = {"key_found": bool(key), "model": GEMINI_MODEL}
+    if not key:
+        return result
+    try:
+        _ask_gemini("Reply with the word OK", key)
+        result["gemini"] = "working"
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode("utf-8", "replace").replace(key, "***")
+        result["gemini"] = f"HTTP {e.code}: {detail[:500]}"
+    except Exception as e:
+        result["gemini"] = f"{type(e).__name__}: {e}".replace(key, "***")
+    return result
+
+
 # Serve the static demo frontend at /
 frontend_dir = PROJECT_ROOT / "frontend"
 if frontend_dir.exists():
